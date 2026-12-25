@@ -1,0 +1,178 @@
+<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <fileHeader companyName="" productName="ChatGPT-CodesysCNC" productVersion="0.1" creationDateTime="2026-12-25T19:31:28Z" />
+  <contentHeader name="CncPreview">
+    <coordinateInfo>
+      <fbd>
+        <scaling x="1" y="1" />
+      </fbd>
+      <ld>
+        <scaling x="1" y="1" />
+      </ld>
+      <sfc>
+        <scaling x="1" y="1" />
+      </sfc>
+    </coordinateInfo>
+  </contentHeader>
+  <types>
+    <dataTypes />
+    <pous>
+      <pou name="FB_CncPreview" pouType="functionBlock">
+        <interface>
+          <inputVars>
+            <variable name="xStep">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="xReset">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="uiBlockCount">
+              <type>
+                <UINT />
+              </type>
+            </variable>
+          </inputVars>
+          <outputVars>
+            <variable name="uiCompleted">
+              <type>
+                <UINT />
+              </type>
+            </variable>
+            <variable name="xDone">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+          </outputVars>
+          <localVars>
+            <variable name="xPreviousStep">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Yalnızca blok sayar. NC dosyası okumaz ve eksen komutu üretmez. *)
+IF xReset OR (uiBlockCount = 0) THEN
+    uiCompleted := 0;
+ELSIF uiCompleted &gt; uiBlockCount THEN
+    uiCompleted := uiBlockCount;
+ELSIF xStep AND NOT xPreviousStep AND (uiCompleted &lt; uiBlockCount) THEN
+    uiCompleted := uiCompleted + 1;
+END_IF;
+
+(* Sıfırlama sırasında basılı kalan düğme yeni bir adım sayılmaz. *)
+xPreviousStep := xStep;
+xDone := (uiBlockCount &gt; 0) AND (uiCompleted = uiBlockCount);</xhtml>
+          </ST>
+        </body>
+      </pou>
+      <pou name="PLC_PRG" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="fbPreview">
+              <type>
+                <derived name="FB_CncPreview" />
+              </type>
+            </variable>
+            <variable name="xStep">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+            <variable name="xReset">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml">(* square.nc örneğindeki dört doğru parçası ve M30. *)
+fbPreview(xStep := xStep, xReset := xReset, uiBlockCount := 5);</xhtml>
+          </ST>
+        </body>
+      </pou>
+      <pou name="PRG_TestCncPreview" pouType="program">
+        <interface>
+          <localVars>
+            <variable name="fbTest">
+              <type>
+                <derived name="FB_CncPreview" />
+              </type>
+            </variable>
+            <variable name="uiFailures">
+              <type>
+                <UINT />
+              </type>
+            </variable>
+            <variable name="xFinished">
+              <type>
+                <BOOL />
+              </type>
+            </variable>
+          </localVars>
+        </interface>
+        <body>
+          <ST>
+            <xhtml xmlns="http://www.w3.org/1999/xhtml">(* Her çağrı aynı örneğe uygulanan bir giriş adımıdır. *)
+IF NOT xFinished THEN
+    fbTest(xStep := FALSE, xReset := FALSE, uiBlockCount := 2);
+    IF (fbTest.uiCompleted &lt;&gt; 0) OR fbTest.xDone THEN
+        uiFailures := uiFailures + 1;
+    END_IF;
+
+    fbTest(xStep := TRUE, xReset := FALSE, uiBlockCount := 2);
+    fbTest(xStep := TRUE, xReset := FALSE, uiBlockCount := 2);
+    IF (fbTest.uiCompleted &lt;&gt; 1) OR fbTest.xDone THEN
+        uiFailures := uiFailures + 1;
+    END_IF;
+
+    fbTest(xStep := FALSE, xReset := FALSE, uiBlockCount := 2);
+    fbTest(xStep := TRUE, xReset := FALSE, uiBlockCount := 2);
+    IF (fbTest.uiCompleted &lt;&gt; 2) OR NOT fbTest.xDone THEN
+        uiFailures := uiFailures + 1;
+    END_IF;
+
+    fbTest(xStep := FALSE, xReset := FALSE, uiBlockCount := 2);
+    fbTest(xStep := TRUE, xReset := FALSE, uiBlockCount := 2);
+    IF (fbTest.uiCompleted &lt;&gt; 2) OR NOT fbTest.xDone THEN
+        uiFailures := uiFailures + 1;
+    END_IF;
+
+    fbTest(xStep := FALSE, xReset := FALSE, uiBlockCount := 2);
+    fbTest(xStep := FALSE, xReset := FALSE, uiBlockCount := 1);
+    IF (fbTest.uiCompleted &lt;&gt; 1) OR NOT fbTest.xDone THEN
+        uiFailures := uiFailures + 1;
+    END_IF;
+
+    fbTest(xStep := TRUE, xReset := TRUE, uiBlockCount := 2);
+    fbTest(xStep := TRUE, xReset := FALSE, uiBlockCount := 2);
+    IF (fbTest.uiCompleted &lt;&gt; 0) OR fbTest.xDone THEN
+        uiFailures := uiFailures + 1;
+    END_IF;
+
+    fbTest(xStep := FALSE, xReset := FALSE, uiBlockCount := 0);
+    fbTest(xStep := TRUE, xReset := FALSE, uiBlockCount := 0);
+    IF (fbTest.uiCompleted &lt;&gt; 0) OR fbTest.xDone THEN
+        uiFailures := uiFailures + 1;
+    END_IF;
+
+    xFinished := TRUE;
+END_IF;</xhtml>
+          </ST>
+        </body>
+      </pou>
+    </pous>
+  </types>
+  <instances>
+    <configurations />
+  </instances>
+</project>

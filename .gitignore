@@ -1,0 +1,16 @@
+# CODESYS geçici dosyaları ve derleme çıktıları
+*.project.~*
+*.project.bak
+*.project.autosave
+*.project.user
+*.project.lock
+*.compileinfo
+*.bootinfo
+*.app
+*.app.crc
+*.app.ref
+*.opt
+*.bak
+*.tmp
+~$*
+/.rungstone/
